@@ -24,14 +24,15 @@ public class TrendServiceImp implements TrendService {
 
     ObjectMapper objectMapper = new ObjectMapper();
 
-    List<FighterDTO> TrendFighters(String scoreType) {
-        List<FighterEntity> allFighters = fighterRepository.findAll(); //선수 데이터
+    private Map<String, List<FighterDTO>> fetchAllTrendFighters() {
+        long t0 = System.currentTimeMillis();
+
+        List<FighterEntity> allFighters = fighterRepository.findAll();
         List<FighterDTO> payload = allFighters.stream()
                 .map(FighterDTO::fromEntity)
                 .collect(Collectors.toList());
 
         List<Map<String, Object>> mapPayload = payload.stream()
-                // DB 전체 선수 조회 후, 분석에 필요한 필드만 Map으로 선별·JSON 직렬화
                 .map(dto -> {
                     Map<String, Object> map = new HashMap<>();
                     map.put("name", dto.getName());
@@ -39,7 +40,6 @@ public class TrendServiceImp implements TrendService {
                     map.put("weight", dto.getWeight());
                     map.put("reach", dto.getReach());
                     map.put("stance", dto.getStance());
-//                    map.put("name", dto.getDob());
                     map.put("slpm", dto.getSlpm());
                     map.put("strAcc", dto.getStrAcc());
                     map.put("sapm", dto.getSapm());
@@ -50,7 +50,6 @@ public class TrendServiceImp implements TrendService {
                     map.put("subAvg", dto.getSubAvg());
                     map.put("weightClass", dto.getWeightClass());
                     map.put("rankNum", dto.getRankNum());
-//                    map.put("weightCode", dto.getWeightCode());
                     map.put("total", dto.getTotal());
                     map.put("totalWins", dto.getTotalWins());
                     map.put("koTko", dto.getKoTko());
@@ -59,59 +58,64 @@ public class TrendServiceImp implements TrendService {
                     map.put("totalLosses", dto.getTotalLosses());
                     map.put("draws", dto.getDraws());
                     map.put("avgTime", dto.getAvgTime());
-//                    map.put("fighterCode", dto.getFighterCode());
                     map.put("imageUrl", dto.getImageUrl());
-//                    이 외 전적정보나 부가 컨텐츠를 위한 스탯은 제외됨
                     return map;
                 })
-                .collect(Collectors.toList()); //map방식으로 list 생성
-        String json; // list를 json으로 반환
+                .collect(Collectors.toList());
+
+        String json;
         try {
-            // JsonProcessingException 발생 가능
             json = objectMapper.writeValueAsString(mapPayload);
         } catch (Exception e) {
-            // 사용자에게는 빈 리스트를 반환하거나 RuntimeException을 던질 수 있음
             throw new RuntimeException("JSON 변환 오류 발생", e);
         }
 
-        String pythonPath = "C:\\project\\TrendFighters.py"; // path
-            try {
-                ProcessBuilder processBuilder = new ProcessBuilder("python", pythonPath, scoreType);
-                Process process = processBuilder.start();
+        long t1 = System.currentTimeMillis();
 
-            try(OutputStream os = process.getOutputStream();
-                PrintWriter printWriter = new PrintWriter(os)){
+        String pythonPath = "C:\\project\\TrendFighters.py";
+        try {
+
+            ProcessBuilder processBuilder = new ProcessBuilder("python", pythonPath);
+            processBuilder.redirectErrorStream(true);
+
+            Process process = processBuilder.start();
+
+            long t2 = System.currentTimeMillis();
+
+            try (OutputStream os = process.getOutputStream();
+                 PrintWriter printWriter = new PrintWriter(os)) {
                 printWriter.write(json);
                 printWriter.flush();
             }
 
-            String errorResult; // 오류로그 : Python의 오류 스트림(stderr)을 읽습니다.
-            try(BufferedReader errorReader = new BufferedReader(
-                    new InputStreamReader(process.getErrorStream(), "UTF-8"))){
-                errorResult = errorReader.lines().collect(Collectors.joining());
+            String resultJson;
+
+            try (BufferedReader bufferedReader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), "UTF-8"))) {
+
+                resultJson = bufferedReader.lines()
+                        .collect(Collectors.joining());
             }
 
-            String resultJson; // 오류로그 : 기존 resultJson 읽는 로직
-            try(BufferedReader bufferedReader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), "UTF-8"))){
-                resultJson = bufferedReader.lines().collect(Collectors.joining());
+            int exitCode = process.waitFor();
+
+            if (exitCode != 0) {
+                throw new RuntimeException("Python 실행 실패: " + resultJson);
             }
 
-            process.waitFor(); // 오류로그 : 오류가 있다면 Java 콘솔에 출력하고 RuntimeException을 발생시킵니다.
-            if (!errorResult.isEmpty()) {
-                System.err.println("❌ Python 스크립트 오류 (stderr): " + errorResult);
-                throw new RuntimeException("Python 스크립트 실행 중 내부 오류: " + errorResult);
-            }
+            long t3 = System.currentTimeMillis();
 
-            List<FighterDTO> topFighters = objectMapper.readValue(resultJson, new TypeReference<List<FighterDTO>>() {});
 
-            Collections.shuffle(topFighters, new Random());
+            Map<String, List<FighterDTO>> resultMap = objectMapper.readValue(
+                    resultJson, new TypeReference<Map<String, List<FighterDTO>>>() {});
+            long t4 = System.currentTimeMillis();
+            System.out.println("[Trend-ALL] JSON변환=" + (t1 - t0)
+                    + "ms, 프로세스시작=" + (t2 - t1)
+                    + "ms, 파이썬왕복=" + (t3 - t2)
+                    + "ms, JSON파싱=" + (t4 - t3)
+                    + "ms, 총합=" + (t4 - t0) + "ms");
 
-            if (topFighters.isEmpty()) {
-                return Collections.emptyList();
-            }
-
-            return topFighters.subList(0, topFighters.size() > 3 ? 3 : topFighters.size());
+            return resultMap;
 
         } catch (Exception e) {
             System.err.println("❌ Python 통신 중 치명적인 오류: " + e.getMessage());
@@ -119,25 +123,35 @@ public class TrendServiceImp implements TrendService {
         }
     }
 
+    private List<FighterDTO> pickRandomTopThree(String scoreType) {
+        Map<String, List<FighterDTO>> allResult = fetchAllTrendFighters();
+        List<FighterDTO> topFighters = allResult.getOrDefault(scoreType, Collections.emptyList());
 
-    // 3-1 통계 : 핫 한 선수
+        if (topFighters.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<FighterDTO> copyList = new ArrayList<>(topFighters);
+        Collections.shuffle(copyList, new Random());
+        return copyList.subList(0, Math.min(3, copyList.size()));
+    }
+
     @Override
     public List<FighterDTO> hotFighters() {
-        return TrendFighters("hotFighters");
+        return pickRandomTopThree("hotFighters");
     }
 
-    // 3-2 통계 : 차세대
     @Override
     public List<FighterDTO> starFighters() {
-        return TrendFighters("starFighters");
+        return pickRandomTopThree("starFighters");
     }
 
-    // 3-3 통계 : 불효자
     @Override
     public List<FighterDTO> alertFighters() {
-        return TrendFighters("alertFighters");
+        return pickRandomTopThree("alertFighters");
     }
 
+    // 4. 지금 핫 한 선수
     // 4-1. 지구에서 가장 강한 인간: 헤비급 챔피언 조회
     @Override
     public List<FighterDTO> heavyChamp() {
@@ -170,6 +184,7 @@ public class TrendServiceImp implements TrendService {
                 .collect(Collectors.toList());
     }
 
+    // 디깅
     // 6. 디깅 카드
     private static final Map<String, String> DIGGING_CRITERIA = Map.of(
             "findDiggingQuickFinish", "속전속결",

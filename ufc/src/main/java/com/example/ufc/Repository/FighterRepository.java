@@ -24,7 +24,7 @@ public interface FighterRepository extends JpaRepository<FighterEntity, String> 
             "WHERE WEIGHT_CLASS = 'Heavyweight' " +
             "AND RANK_NUM = 'C'",
             nativeQuery = true)
-    FighterEntity heavyChamp();
+    FighterEntity heavyChamp(); //heavyChamp(): 체급(WEIGHT_CLASS)이 'Heavyweight'이고 랭킹(RANK_NUM)이 'C'인 챔피언 선수 1명을 조회한다.
 
     // 2. 핫 이슈 선수
     @Query(value = "SELECT * FROM (" +
@@ -34,7 +34,7 @@ public interface FighterRepository extends JpaRepository<FighterEntity, String> 
             "    ORDER BY WIN_RATE DESC" +
             ") WHERE ROWNUM <= 6",
             nativeQuery = true)
-    List<FighterEntity> hotIssue();
+    List<FighterEntity> hotIssue(); // 경기 수(TOTAL > 0)가 있는 선수 중 승률(WINS * 1.0 / TOTAL) 내림차순 상위 6명을 뽑는다.
 
     // 3. 라이징 스타
     @Query(value = "SELECT * FROM (" +
@@ -44,7 +44,7 @@ public interface FighterRepository extends JpaRepository<FighterEntity, String> 
             "    ORDER BY WIN_RATE DESC, TOTAL ASC" +
             ") WHERE ROWNUM <= 6",
             nativeQuery = true)
-    List<FighterEntity> risingStar();
+    List<FighterEntity> risingStar(); // 경기 수가 있는 선수 중 승률 내림차순 + 총 경기 수 오름차순(TOTAL ASC, 적은 전적으로 높은 승률을 낸 경우 우선) 기준으로 상위 6명을 뽑는다.
 
     // 디깅
     // 1. 속전속결 (짧은 평균 경기 시간) - ASC
