@@ -24,9 +24,8 @@ public class TrendServiceImp implements TrendService {
 
     ObjectMapper objectMapper = new ObjectMapper();
 
-    private Map<String, List<FighterDTO>> fetchAllTrendFighters() {
-        long t0 = System.currentTimeMillis();
-
+    private Map<String, List<FighterDTO>> fetchAllTrendFighters(String scoreType) {
+        long tStart = System.nanoTime();
         List<FighterEntity> allFighters = fighterRepository.findAll();
         List<FighterDTO> payload = allFighters.stream()
                 .map(FighterDTO::fromEntity)
@@ -63,59 +62,97 @@ public class TrendServiceImp implements TrendService {
                 })
                 .collect(Collectors.toList());
 
-        String json;
+        long tAfterDbMap = System.nanoTime();
+
+        long tBeforeJson = System.nanoTime();
+        String json; // 데이터 준비
         try {
-            json = objectMapper.writeValueAsString(mapPayload);
+            json = objectMapper.writeValueAsString(mapPayload); // 데이터 직렬화 시작
         } catch (Exception e) {
             throw new RuntimeException("JSON 변환 오류 발생", e);
         }
-
-        long t1 = System.currentTimeMillis();
+        long tAfterJson = System.nanoTime();
 
         String pythonPath = "C:\\project\\TrendFighters.py";
         try {
+            long tBeforeProc = System.nanoTime();
+            ProcessBuilder processBuilder = new ProcessBuilder("python", "-u", pythonPath, scoreType);
+            processBuilder.redirectErrorStream(false);
+            processBuilder.environment().put("PYTHONIOENCODING", "UTF-8");
+            Process process = processBuilder.start(); // 프로세스 시작
 
-            ProcessBuilder processBuilder = new ProcessBuilder("python", pythonPath);
-            processBuilder.redirectErrorStream(true);
+            StringBuilder errorBuilder = new StringBuilder();
+            StringBuilder outputBuilder = new StringBuilder();
 
-            Process process = processBuilder.start();
+            Thread errorThread = new Thread(() -> {
+                try (BufferedReader errorReader = new BufferedReader(
+                        new InputStreamReader(process.getErrorStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = errorReader.readLine()) != null) {
+                        errorBuilder.append(line).append(System.lineSeparator());
+                    }
+                } catch (Exception ignored) {
+                }
+            });
 
-            long t2 = System.currentTimeMillis();
+            Thread outputThread = new Thread(() -> {
+                try (BufferedReader bufferedReader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = bufferedReader.readLine()) != null) {
+                        outputBuilder.append(line);
+                    }
+                } catch (Exception ignored) {
+                }
+            });
 
-            try (OutputStream os = process.getOutputStream();
+            errorThread.start();
+            outputThread.start();
+
+            try (OutputStream os = process.getOutputStream(); // java에서 python으로 데이터를 보낼 통로(stdin)
                  PrintWriter printWriter = new PrintWriter(os)) {
-                printWriter.write(json);
-                printWriter.flush();
+                printWriter.write(json); // 프로세스에 json 넣음
+                printWriter.flush(); // 버퍼가 꽉 차지 않아도 바로 내보냄
             }
 
-            String resultJson;
-
-            try (BufferedReader bufferedReader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), "UTF-8"))) {
-
-                resultJson = bufferedReader.lines()
-                        .collect(Collectors.joining());
+            boolean finished = process.waitFor(15, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                throw new RuntimeException("Python 프로세스 실행 시간 초과(15초)");
             }
 
-            int exitCode = process.waitFor();
+            errorThread.join(2000);
+            outputThread.join(2000);
+            long tAfterProc = System.nanoTime(); // 파이썬 끝나고 시각 기록
 
-            if (exitCode != 0) {
-                throw new RuntimeException("Python 실행 실패: " + resultJson);
+            String errorResult = errorBuilder.toString().trim(); // stderr 내용
+            String resultJson = outputBuilder.toString(); // stdout 결과 JSON
+            int exitCode = process.exitValue(); // 종료 코드(정상 0)
+
+            if (!errorResult.isEmpty()) { // stderr이 비어있지 않으면 java 로그에 에러/성능로그 출력
+                System.err.println(errorResult);
+            }
+            if (exitCode != 0) { // 파이썬 종료 코드가 0이 아니면 예외 발생
+                throw new RuntimeException("Python 실행 실패: " + errorResult);
             }
 
-            long t3 = System.currentTimeMillis();
-
-
-            Map<String, List<FighterDTO>> resultMap = objectMapper.readValue(
+            long tBeforeParse = System.nanoTime();
+            Map<String, List<FighterDTO>> resultMap = objectMapper.readValue( // stdout 결과 문자열을 Map으로 역직렬화
                     resultJson, new TypeReference<Map<String, List<FighterDTO>>>() {});
-            long t4 = System.currentTimeMillis();
-            System.out.println("[Trend-ALL] JSON변환=" + (t1 - t0)
-                    + "ms, 프로세스시작=" + (t2 - t1)
-                    + "ms, 파이썬왕복=" + (t3 - t2)
-                    + "ms, JSON파싱=" + (t4 - t3)
-                    + "ms, 총합=" + (t4 - t0) + "ms");
+            long tAfterParse = System.nanoTime();
 
-            return resultMap;
+            double dbMapMs = (tAfterDbMap - tStart) / 1_000_000.0;
+            double jsonMs = (tAfterJson - tBeforeJson) / 1_000_000.0;
+            double procMs = (tAfterProc - tBeforeProc) / 1_000_000.0;
+            double parseMs = (tAfterParse - tBeforeParse) / 1_000_000.0;
+            double totalMs = (tAfterParse - tStart) / 1_000_000.0;
+
+            System.out.printf(
+                    "[java-%s] DB맵변환=%.2fms | JSON직렬화=%.2fms | 파이썬왕복=%.2fms | JSON파싱=%.2fms | 총 실행시간=%.2fms%n",
+                    scoreType, dbMapMs, jsonMs, procMs, parseMs, totalMs
+            );
+
+            return resultMap; // 정상일 때 resultMap 반환
 
         } catch (Exception e) {
             System.err.println("❌ Python 통신 중 치명적인 오류: " + e.getMessage());
@@ -123,32 +160,13 @@ public class TrendServiceImp implements TrendService {
         }
     }
 
-    private List<FighterDTO> pickRandomTopThree(String scoreType) {
-        Map<String, List<FighterDTO>> allResult = fetchAllTrendFighters();
-        List<FighterDTO> topFighters = allResult.getOrDefault(scoreType, Collections.emptyList());
-
-        if (topFighters.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        List<FighterDTO> copyList = new ArrayList<>(topFighters);
-        Collections.shuffle(copyList, new Random());
-        return copyList.subList(0, Math.min(3, copyList.size()));
-    }
-
+    // 3. 통계
+    // 3-1. 핫 한 선수
+    // 3-2. 차세대
+    // 3-3. 불효자
     @Override
-    public List<FighterDTO> hotFighters() {
-        return pickRandomTopThree("hotFighters");
-    }
-
-    @Override
-    public List<FighterDTO> starFighters() {
-        return pickRandomTopThree("starFighters");
-    }
-
-    @Override
-    public List<FighterDTO> alertFighters() {
-        return pickRandomTopThree("alertFighters");
+    public Map<String, List<FighterDTO>> trendBundle() {
+        return fetchAllTrendFighters("ALL");
     }
 
     // 4. 지금 핫 한 선수

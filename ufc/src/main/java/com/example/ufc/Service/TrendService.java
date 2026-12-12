@@ -8,9 +8,10 @@ import java.util.Map;
 public interface TrendService {
 
     // 3. 통계
-    List<FighterDTO> hotFighters();
-    List<FighterDTO> starFighters();
-    List<FighterDTO> alertFighters();
+    Map<String, List<FighterDTO>> trendBundle();
+//    List<FighterDTO> hotFighters();
+//    List<FighterDTO> starFighters();
+//    List<FighterDTO> alertFighters();
 
     // 4. 핫 이슈
     List<FighterDTO> heavyChamp();
@@ -19,4 +20,5 @@ public interface TrendService {
 
     // 6. 디깅
     List<Map<String, Object>> digging();
+
 }

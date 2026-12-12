@@ -58,7 +58,7 @@
                     <tr class="cursor-pointer"
                         th:each="post : ${list}"
                         th:classappend="${post.communityIsNotice == 1} ? 'notice-row' : ''"
-                        th:onclick="|location.href='@{/community/communitypost(communityContentNumber=${post.communityContentNumber})}'|">
+                        th:onclick="|if(!event.target.closest('a, button')) location.href='@{/community/communitypost(communityContentNumber=${post.communityContentNumber})}'|">
 
                         <td class="board-cell-category">
                                     <span th:if="${post.communityIsNotice == 1}" class="badge-notice">공지</span>

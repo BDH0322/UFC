@@ -23,9 +23,10 @@ public class TrendController {
         model.addAttribute("currentUri", requestUri);
 
         // 3. 통계
-        List<FighterDTO> hotFighters = trendService.hotFighters();
-        List<FighterDTO> starFighters = trendService.starFighters();
-        List<FighterDTO> alertFighters = trendService.alertFighters();
+        Map<String, List<FighterDTO>> trendBundle = trendService.trendBundle();
+        List<FighterDTO> hotFighters = trendBundle.getOrDefault("hotFighters", List.of());
+        List<FighterDTO> starFighters = trendBundle.getOrDefault("starFighters", List.of());
+        List<FighterDTO> alertFighters = trendBundle.getOrDefault("alertFighters", List.of());
 
         // 4. 핫 이슈
         List<FighterDTO> heavyChamp = trendService.heavyChamp();
