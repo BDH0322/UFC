@@ -1,0 +1,155 @@
+<<Before>>
+-alertFighters 1회차
+[python]
+선수:66명
+판다스로딩:754.00ms
+json파싱:0.82ms
+연산:10.03ms
+[java]
+db맵변환:0.36ms
+json직렬화:1.33ms
+파이썬왕복:941.45ms
+json파싱:5.09ms
+총 실행시간:948.33ms
+
+-alertFighters 2회차
+[python]
+선수:66명
+판다스로딩:1061.93ms
+json파싱:1.05ms
+연산:13.06ms
+[java]
+db맵변환:0.27ms
+json직렬화:1.17ms
+파이썬왕복:1261.70ms
+json파싱:0.70ms
+총 실행시간:1263.94ms
+
+-alertFighters 3회차
+[python]
+선수:66명
+판다스로딩:894.57ms
+json파싱:0.72ms
+연산:17.61ms
+db맵변환:0.17ms
+json직렬화:0.69ms
+파이썬왕복:1076.18ms
+json파싱:0.73ms
+총 실행시간:1077.82ms
+
+-hotFighters 1회차
+[python]
+선수:66명
+판다스로딩:1371.18ms
+json파싱:1.24ms
+연산:21.47ms
+[java]
+db맵변환:2.01ms
+json직렬화:60.09ms
+파이썬왕복:1677.84ms
+json파싱:63.56ms
+총 실행시간:1803.87ms
+
+-hotFighters 2회차
+[python]
+선수:66명
+판다스로딩:1081.57ms
+json파싱:2.87ms
+연산:33.48ms
+[java]
+db맵변환:1.03ms
+json직렬화:4.80ms
+파이썬왕복:1380.41ms
+json파싱:3.46ms
+총 실행시간:1389.75ms
+
+-hotFighters 3회차
+[python]
+선수:66명
+판다스로딩:873.28ms
+json파싱:0.72ms
+연산:9.75ms
+[java]
+db맵변환:0.31ms
+json직렬화:1.27ms
+파이썬왕복:1068.59ms
+json파싱:0.68ms
+총 실행시간:1070.88ms
+
+-starFighter 1회차
+[python]
+선수:66명
+판다스로딩:1016.96ms
+json파싱:1.69ms
+연산:14.04ms
+[java]
+db맵변환:0.56ms
+json직렬화:3.07ms
+파이썬왕복:1230.52ms
+json파싱:1.34ms
+총 실행시간:1233.62ms
+
+-starFighter 2회차
+[python]
+선수:66명
+판다스로딩:1141.12ms
+json파싱:0.82ms
+연산:16.56ms
+db맵변환:0.52ms
+json직렬화:1.15ms
+파이썬왕복:1351.37ms
+json파싱:1.02ms
+총 실행시간:1354.12ms
+
+-starFighter 3회차
+[python]
+선수:66명
+판다스로딩:845.67ms
+json파싱:0.67ms
+연산:10.48ms
+[java]
+db맵변환:0.16ms
+json직렬화:0.60ms
+파이썬왕복:996.65ms
+json파싱:0.41ms
+총 실행시간:997.86ms
+
+<<After>>
+-allFighter 1회차
+[python]
+선수:66명
+판다스로딩:948.68ms
+json파싱:0.80ms
+연산:17.50ms
+[java]
+db맵변환:8.26ms
+json직렬화:2.62ms
+파이썬왕복:1701.38ms
+json파싱:2.55ms
+총 실행시간:1714.90ms
+
+-allFighter 2회차
+[python]
+선수:66명
+판다스로딩:974.34ms
+json파싱:0.74ms
+연산:18.72ms
+[java]
+db맵변환:7.00ms
+json직렬화:1.16ms
+파이썬왕복:1141.25ms
+json파싱:1.11ms
+총 실행시간:1150.57ms
+
+-allFighter 3회차
+[python]
+선수:66명
+판다스로딩:886.73ms
+json파싱:0.81ms
+연산:15.37ms
+[java]
+db맵변환:14.53ms
+json직렬화:1.01ms
+파이썬왕복:1031.94ms
+json파싱:0.69ms
+총 실행시간:1048.24ms
